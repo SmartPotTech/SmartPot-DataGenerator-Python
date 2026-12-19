@@ -17,8 +17,10 @@ log = logging.getLogger(__name__)
 
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
-CURRENT = ("temperature_2m,relative_humidity_2m,is_day,precipitation,weather_code,cloud_cover,surface_pressure,"
-           "wind_speed_10m,shortwave_radiation")
+CURRENT = (
+    "temperature_2m,relative_humidity_2m,is_day,precipitation,weather_code,cloud_cover,surface_pressure,"
+    "wind_speed_10m,shortwave_radiation"
+)
 TIMEOUT_SECONDS = 8
 USER_AGENT = "SmartPot-Simulator/2.0 (+https://github.com/SmartPotTech/SmartPot-DataGenerator)"
 
@@ -106,8 +108,9 @@ class WeatherClient:
             cached = self._cache.get(key)
         if cached and time.time() - cached.fetched_at < self.ttl:
             return cached
-        query = urllib.parse.urlencode({"latitude": key[0], "longitude": key[1], "current": CURRENT,
-                                        "timezone": "auto"})
+        query = urllib.parse.urlencode(
+            {"latitude": key[0], "longitude": key[1], "current": CURRENT, "timezone": "auto"}
+        )
         data = self.fetch(f"{WEATHER_URL}?{query}")["current"]
         code = int(data.get("weather_code") or 0)
         key_name, label = condition(code)
@@ -133,6 +136,13 @@ class WeatherClient:
     def search(self, query: str, count: int = 5) -> list[Place]:
         params = urllib.parse.urlencode({"name": query, "count": count, "language": "es", "format": "json"})
         results = self.fetch(f"{GEOCODING_URL}?{params}").get("results") or []
-        return [Place(name=item["name"], latitude=round(float(item["latitude"]), 4),
-                      longitude=round(float(item["longitude"]), 4), country=item.get("country"),
-                      region=item.get("admin1")) for item in results]
+        return [
+            Place(
+                name=item["name"],
+                latitude=round(float(item["latitude"]), 4),
+                longitude=round(float(item["longitude"]), 4),
+                country=item.get("country"),
+                region=item.get("admin1"),
+            )
+            for item in results
+        ]

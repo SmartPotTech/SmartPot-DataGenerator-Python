@@ -14,15 +14,46 @@ from simulator.weather import WeatherClient, condition
 TOKEN = "test-simulator-token-0123456789"
 CROP = "66f5a1000000000000000201"
 KEY = "device-key-for-tests-0001"
-SETTINGS = Settings(host="localhost", port=1883, tls=False, ca_file=None, topic_prefix="smartpot/v1",
-                    interval_seconds=30, devices=(DeviceConfig("66f5a1000000000000000101", "demo-key", "LETTUCE"),))
-SUNNY = {"current": {"time": "2026-09-27T12:00", "temperature_2m": 27.5, "relative_humidity_2m": 40,
-                     "is_day": 1, "precipitation": 0.0, "weather_code": 0, "cloud_cover": 5,
-                     "surface_pressure": 854.3, "wind_speed_10m": 6.1, "shortwave_radiation": 820}}
-RAINY = {"current": {**SUNNY["current"], "temperature_2m": 16.0, "relative_humidity_2m": 97, "is_day": 1,
-                     "precipitation": 6.0, "weather_code": 63, "cloud_cover": 100, "shortwave_radiation": 40}}
-PLACES = {"results": [{"name": "Medellín", "latitude": 6.245, "longitude": -75.57151, "country": "Colombia",
-                       "admin1": "Antioquia"}]}
+SETTINGS = Settings(
+    host="localhost",
+    port=1883,
+    tls=False,
+    ca_file=None,
+    topic_prefix="smartpot/v1",
+    interval_seconds=30,
+    devices=(DeviceConfig("66f5a1000000000000000101", "demo-key", "LETTUCE"),),
+)
+SUNNY = {
+    "current": {
+        "time": "2026-09-27T12:00",
+        "temperature_2m": 27.5,
+        "relative_humidity_2m": 40,
+        "is_day": 1,
+        "precipitation": 0.0,
+        "weather_code": 0,
+        "cloud_cover": 5,
+        "surface_pressure": 854.3,
+        "wind_speed_10m": 6.1,
+        "shortwave_radiation": 820,
+    }
+}
+RAINY = {
+    "current": {
+        **SUNNY["current"],
+        "temperature_2m": 16.0,
+        "relative_humidity_2m": 97,
+        "is_day": 1,
+        "precipitation": 6.0,
+        "weather_code": 63,
+        "cloud_cover": 100,
+        "shortwave_radiation": 40,
+    }
+}
+PLACES = {
+    "results": [
+        {"name": "Medellín", "latitude": 6.245, "longitude": -75.57151, "country": "Colombia", "admin1": "Antioquia"}
+    ]
+}
 
 
 def fake_fetch(responses: dict):
@@ -82,8 +113,7 @@ def test_weather_client_caches_by_location():
 
 
 def test_weather_mode_follows_the_sun_and_the_rain(manager):
-    manager.upsert(PotConfig(CROP, KEY, "LETTUCE", mode="WEATHER",
-                             location=Location("Medellín", 6.245, -75.5715)))
+    manager.upsert(PotConfig(CROP, KEY, "LETTUCE", mode="WEATHER", location=Location("Medellín", 6.245, -75.5715)))
     environment = manager.get(CROP).device.environment
     for minute in range(1, 120):
         environment.step(60, 1_790_000_000 + minute * 60)
@@ -129,8 +159,13 @@ def test_control_api_requires_the_token(client):
 
 
 def test_control_api_creates_updates_and_removes_a_pot(client, auth, manager):
-    body = {"key": KEY, "cropType": "LETTUCE", "mode": "WEATHER",
-            "location": {"name": "Medellín", "latitude": 6.245, "longitude": -75.5715}, "intervalSeconds": 15}
+    body = {
+        "key": KEY,
+        "cropType": "LETTUCE",
+        "mode": "WEATHER",
+        "location": {"name": "Medellín", "latitude": 6.245, "longitude": -75.5715},
+        "intervalSeconds": 15,
+    }
     created = client.put(f"/v1/pots/{CROP}", json=body, headers=auth)
     assert created.status_code == 200
     state = created.json()
@@ -138,8 +173,9 @@ def test_control_api_creates_updates_and_removes_a_pot(client, auth, manager):
     assert state["weather"]["condition"] == "CLEAR"
     assert state["weather"]["label"] == "Despejado"
 
-    manual = client.put(f"/v1/pots/{CROP}", headers=auth, json={**body, "mode": "MANUAL",
-                                                                "manual": {"soilMoisture": 30, "ph": 7.2}})
+    manual = client.put(
+        f"/v1/pots/{CROP}", headers=auth, json={**body, "mode": "MANUAL", "manual": {"soilMoisture": 30, "ph": 7.2}}
+    )
     assert manual.json()["manual"]["soilMoisture"] == 30
 
     manager.tick(time.time() + 60)
@@ -151,8 +187,7 @@ def test_control_api_creates_updates_and_removes_a_pot(client, auth, manager):
 
 
 def test_weather_mode_needs_a_location_and_static_pots_are_protected(client, auth):
-    no_place = client.put(f"/v1/pots/{CROP}", headers=auth, json={"key": KEY, "cropType": "LETTUCE",
-                                                                  "mode": "WEATHER"})
+    no_place = client.put(f"/v1/pots/{CROP}", headers=auth, json={"key": KEY, "cropType": "LETTUCE", "mode": "WEATHER"})
     assert no_place.status_code == 400
     static = client.delete("/v1/pots/66f5a1000000000000000101", headers=auth)
     assert static.status_code == 409
@@ -176,15 +211,19 @@ def test_an_executed_command_brings_the_next_reading_forward(manager):
     manager.upsert(PotConfig(CROP, KEY, "LETTUCE", mode="AUTO", interval_seconds=300))
     pot = manager.get(CROP)
     pot.next_at = time.time() + 300
-    ack = pot.device.handle_command('{"id": "c1", "actuator": "FAN", "action": "ACTIVATE", "durationSeconds": 60}',
-                                    time.time())
+    ack = pot.device.handle_command(
+        '{"id": "c1", "actuator": "FAN", "action": "ACTIVATE", "durationSeconds": 60}', time.time()
+    )
     assert ack["status"] == "EXECUTED"
     assert pot.next_at <= time.time() + 2.5
 
 
 def test_the_placement_reaches_the_simulated_environment(client, auth, manager):
-    response = client.put(f"/v1/pots/{CROP}", headers=auth, json={
-        "key": KEY, "cropType": "TOMATO", "mode": "AUTO", "setting": "INDOOR", "exposure": "SHADE"})
+    response = client.put(
+        f"/v1/pots/{CROP}",
+        headers=auth,
+        json={"key": KEY, "cropType": "TOMATO", "mode": "AUTO", "setting": "INDOOR", "exposure": "SHADE"},
+    )
     assert response.status_code == 200
     assert response.json()["setting"] == "INDOOR" and response.json()["exposure"] == "SHADE"
     environment = manager.get(CROP).device.environment

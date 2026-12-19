@@ -62,8 +62,7 @@ DeviceFactory = Callable[[DeviceConfig, Settings], SimulatedDevice]
 
 
 class PotManager:
-    def __init__(self, settings: Settings, weather: WeatherClient | None = None,
-                 factory: DeviceFactory | None = None):
+    def __init__(self, settings: Settings, weather: WeatherClient | None = None, factory: DeviceFactory | None = None):
         self.settings = settings
         self.weather_client = weather or WeatherClient()
         self.factory = factory or (lambda device, cfg: SimulatedDevice(device, cfg))
@@ -74,8 +73,15 @@ class PotManager:
 
     def load_static(self) -> None:
         for device in self.settings.devices:
-            self.upsert(PotConfig(crop_id=device.crop_id, key=device.key, crop_type=device.crop_type,
-                                  interval_seconds=self.settings.interval_seconds, managed=False))
+            self.upsert(
+                PotConfig(
+                    crop_id=device.crop_id,
+                    key=device.key,
+                    crop_type=device.crop_type,
+                    interval_seconds=self.settings.interval_seconds,
+                    managed=False,
+                )
+            )
 
     def upsert(self, config: PotConfig) -> VirtualPot:
         if config.mode not in MODES:
@@ -194,16 +200,24 @@ class PotManager:
             "lastReading": pot.device.last_reading,
             "lastPublishedAt": _iso(pot.device.last_published_at),
             "manual": {name: round(value, 2) for name, value in environment.manual.items()},
-            "location": None if config.location is None else {
-                "name": config.location.name, "latitude": config.location.latitude,
-                "longitude": config.location.longitude},
+            "location": None
+            if config.location is None
+            else {
+                "name": config.location.name,
+                "latitude": config.location.latitude,
+                "longitude": config.location.longitude,
+            },
             "weather": None if environment.weather is None else environment.weather.as_dict(),
             "weatherError": pot.weather_error,
-            "activeActuators": [{"actuator": name, "until": _iso(until)}
-                                for name, until in environment.active_actuators(now).items()],
-            "lastCommand": None if pot.device.last_command is None else {
+            "activeActuators": [
+                {"actuator": name, "until": _iso(until)} for name, until in environment.active_actuators(now).items()
+            ],
+            "lastCommand": None
+            if pot.device.last_command is None
+            else {
                 **{k: v for k, v in pot.device.last_command.items() if k != "at"},
-                "at": _iso(pot.device.last_command["at"])},
+                "at": _iso(pot.device.last_command["at"]),
+            },
         }
 
 

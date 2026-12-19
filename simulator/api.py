@@ -49,23 +49,34 @@ class PotRequest(CamelModel):
 
 
 def create_app(manager: PotManager, token: str | None) -> FastAPI:
-    app = FastAPI(title="SmartPot Simulator", version="2.0.0", docs_url=None, redoc_url=None, openapi_url=None,
-                  description="Cultivos virtuales que hablan MQTT v1 como un dispositivo real.")
+    app = FastAPI(
+        title="SmartPot Simulator",
+        version="2.0.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        description="Cultivos virtuales que hablan MQTT v1 como un dispositivo real.",
+    )
 
     def require_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> None:
         if token is None:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "La API de control está deshabilitada")
         if credentials is None or not secrets.compare_digest(credentials.credentials, token):
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token de servicio inválido",
-                                headers={"WWW-Authenticate": "Bearer"})
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED, "Token de servicio inválido", headers={"WWW-Authenticate": "Bearer"}
+            )
 
     guarded = [Depends(require_token)]
 
     @app.get("/health")
     def health() -> dict:
         pots = manager.all()
-        return {"status": "UP", "pots": len(pots), "connected": sum(1 for p in pots if p.device.connected),
-                "api": "ENABLED" if token else "DISABLED"}
+        return {
+            "status": "UP",
+            "pots": len(pots),
+            "connected": sum(1 for p in pots if p.device.connected),
+            "api": "ENABLED" if token else "DISABLED",
+        }
 
     @app.get("/v1/pots", dependencies=guarded)
     def list_pots() -> list[dict]:
@@ -84,10 +95,17 @@ def create_app(manager: PotManager, token: str | None) -> FastAPI:
         if existing is not None and not existing.config.managed:
             raise HTTPException(status.HTTP_409_CONFLICT, "Ese cultivo está definido en SIMULATOR_DEVICES")
         location = None if payload.location is None else Location(**payload.location.model_dump())
-        config = PotConfig(crop_id=crop_id, key=payload.key, crop_type=payload.crop_type, mode=payload.mode,
-                           manual=payload.manual.as_dict() if payload.manual else {}, location=location,
-                           interval_seconds=payload.interval_seconds, setting=payload.setting,
-                           exposure=payload.exposure)
+        config = PotConfig(
+            crop_id=crop_id,
+            key=payload.key,
+            crop_type=payload.crop_type,
+            mode=payload.mode,
+            manual=payload.manual.as_dict() if payload.manual else {},
+            location=location,
+            interval_seconds=payload.interval_seconds,
+            setting=payload.setting,
+            exposure=payload.exposure,
+        )
         try:
             return manager.snapshot(manager.upsert(config))
         except ValueError as error:
@@ -106,12 +124,12 @@ def create_app(manager: PotManager, token: str | None) -> FastAPI:
         try:
             return [place.as_dict() for place in manager.weather_client.search(q)]
         except Exception as error:  # noqa: BLE001 - el buscador externo puede fallar
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "No se pudo consultar el buscador de lugares") \
-                from error
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, "No se pudo consultar el buscador de lugares") from error
 
     @app.get("/v1/weather", dependencies=guarded)
-    def weather(latitude: Annotated[float, Query(ge=-90, le=90)],
-                longitude: Annotated[float, Query(ge=-180, le=180)]) -> dict:
+    def weather(
+        latitude: Annotated[float, Query(ge=-90, le=90)], longitude: Annotated[float, Query(ge=-180, le=180)]
+    ) -> dict:
         try:
             return manager.weather_client.current(latitude, longitude).as_dict()
         except Exception as error:  # noqa: BLE001 - el servicio de clima puede fallar

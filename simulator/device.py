@@ -35,8 +35,9 @@ class SimulatedDevice:
         self.on_executed: Callable[[], None] | None = None
 
     def _build_client(self) -> mqtt.Client:
-        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"smartpot-sim-{self.device.crop_id}",
-                             protocol=mqtt.MQTTv311)
+        client = mqtt.Client(
+            mqtt.CallbackAPIVersion.VERSION2, client_id=f"smartpot-sim-{self.device.crop_id}", protocol=mqtt.MQTTv311
+        )
         client.username_pw_set(self.device.crop_id, self.device.key)
         client.will_set(self.topics["status"], "offline", qos=1, retain=True)
         if self.settings.tls:
@@ -77,9 +78,12 @@ class SimulatedDevice:
             log.warning("Comando ilegible descartado: %s", payload[:120])
             return None
         try:
-            message = self.environment.apply(str(command.get("actuator", "")).upper(),
-                                             str(command.get("action", "")).upper(),
-                                             command.get("durationSeconds"), now)
+            message = self.environment.apply(
+                str(command.get("actuator", "")).upper(),
+                str(command.get("action", "")).upper(),
+                command.get("durationSeconds"),
+                now,
+            )
             log.info("Cultivo %s ejecutó %s", self.device.crop_id, message)
             ack = {"id": command_id, "status": "EXECUTED", "message": message}
         except ValueError as error:

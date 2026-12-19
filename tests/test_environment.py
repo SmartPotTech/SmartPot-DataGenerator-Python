@@ -102,8 +102,7 @@ def test_every_mode_feels_the_fan_and_the_humidifier(mode):
         env = Environment("TOMATO", seed=1)
         env.set_mode(mode)
         if mode == "WEATHER":
-            env.weather = Weather(24, 60, 20, 500, 0, 850, 5, True, 1, "MOSTLY_CLEAR", "Mayormente despejado",
-                                  "", 0)
+            env.weather = Weather(24, 60, 20, 500, 0, 850, 5, True, 1, "MOSTLY_CLEAR", "Mayormente despejado", "", 0)
         advance(env, 30)
         if actuator:
             env.apply(actuator, "ACTIVATE", 600, NOON + 1800)

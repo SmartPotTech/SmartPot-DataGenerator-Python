@@ -200,8 +200,14 @@ class Environment:
         daylight = math.sin((hour - 6) / 12 * math.pi)
         base = self.base
         factor = DAYLIGHT_FACTOR[self.setting][self.exposure or "PARTIAL_SUN"] if self.setting else 1.0
-        return (base["temperature"] + 3 * daylight, base["humidity"] - 6 * daylight,
-                base["brightness"] * factor * max(0.05, daylight + 0.3), 1012.0, 1.0, 0.0)
+        return (
+            base["temperature"] + 3 * daylight,
+            base["humidity"] - 6 * daylight,
+            base["brightness"] * factor * max(0.05, daylight + 0.3),
+            1012.0,
+            1.0,
+            0.0,
+        )
 
     def _weather_targets(self, w: Weather) -> tuple[float, float, float, float, float, float]:
         setting = self.setting or "OUTDOOR"
@@ -226,8 +232,15 @@ class Environment:
         self.state[name] = clamp(name, self.state[name] + delta)
 
     def reading(self) -> dict[str, float]:
-        noise = {"temperature": 0.2, "humidity": 0.6, "brightness": 15, "ph": 0.03, "tds": 8, "soilMoisture": 0.4,
-                 "atmosphere": 0.4}
+        noise = {
+            "temperature": 0.2,
+            "humidity": 0.6,
+            "brightness": 15,
+            "ph": 0.03,
+            "tds": 8,
+            "soilMoisture": 0.4,
+            "atmosphere": 0.4,
+        }
         decimals = {"brightness": 0, "tds": 0, "ph": 2}
         return {
             name: round(clamp(name, value + self.random.gauss(0, noise[name])), decimals.get(name, 1))
